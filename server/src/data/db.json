@@ -1,0 +1,18 @@
+{
+  "meta": {
+    "app": "laihua",
+    "schemaVersion": 2
+  },
+  "users": [
+    {
+      "id": "admin-1",
+      "role": "admin",
+      "firstName": "Admin",
+      "lastName": "laihua",
+      "email": "admin@example.com",
+      "passwordHash": "$2a$10$97KfYebrYk3Aru7kHd.0auHfUnNu2mw3I0BsgXvhYQe2hPuXuePxO",
+      "createdAt": "2026-05-07T07:43:58.747Z"
+    }
+  ],
+  "students": []
+}
