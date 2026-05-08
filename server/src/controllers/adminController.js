@@ -1,4 +1,4 @@
-const { readStore } = require("../utils/fileStore");
+const { getAllStudentsForAdmin, getStudentDetailsForAdmin } = require("../repositories/studentRepository");
 
 function makeStudentRow(user, student) {
   const recommendation = student.recommendation;
@@ -6,8 +6,8 @@ function makeStudentRow(user, student) {
   return {
     id: student.id,
     userId: user.id,
-    firstName: user.firstName,
-    lastName: user.lastName,
+    firstName: student.firstName,
+    lastName: student.lastName,
     email: user.email,
     city: student.city,
     specialty: student.specialty,
@@ -28,18 +28,14 @@ function makeStudentRow(user, student) {
   };
 }
 
-function getStudents(req, res) {
-  const store = readStore();
+async function getStudents(req, res) {
+  const rows = await getAllStudentsForAdmin();
   const query = String(req.query.search || "").trim().toLowerCase();
   const city = String(req.query.city || "").trim().toLowerCase();
   const specialty = String(req.query.specialty || "").trim().toLowerCase();
 
-  const rows = store.students
-    .map((student) => {
-      const user = store.users.find((item) => item.id === student.userId);
-      return user ? makeStudentRow(user, student) : null;
-    })
-    .filter(Boolean)
+  const filteredRows = rows
+    .map(({ user, student }) => makeStudentRow(user, student))
     .filter((row) => {
       const haystack = [
         row.firstName,
@@ -63,19 +59,17 @@ function getStudents(req, res) {
       return matchesSearch && matchesCity && matchesSpecialty;
     });
 
-  res.json(rows);
+  res.json(filteredRows);
 }
 
-function getStudentById(req, res) {
-  const store = readStore();
-  const student = store.students.find((item) => item.id === req.params.id);
+async function getStudentById(req, res) {
+  const row = await getStudentDetailsForAdmin(req.params.id);
 
-  if (!student) {
+  if (!row) {
     return res.status(404).json({ message: "Студент не найден" });
   }
 
-  const user = store.users.find((item) => item.id === student.userId);
-  res.json(makeStudentRow(user, student));
+  res.json(makeStudentRow(row.user, row.student));
 }
 
 module.exports = {

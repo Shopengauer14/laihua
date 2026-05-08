@@ -8,7 +8,7 @@ const meRoutes = require("./routes/meRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const universityRoutes = require("./routes/universityRoutes");
-const { initializeStore } = require("./utils/fileStore");
+const { initDb } = require("./db/initDb");
 
 dotenv.config();
 
@@ -27,7 +27,10 @@ if (isProduction && !CLIENT_URL) {
   process.exit(1);
 }
 
-initializeStore();
+if (isProduction && !process.env.DATABASE_URL) {
+  console.error("DATABASE_URL is required in production.");
+  process.exit(1);
+}
 
 const allowedOrigins = [CLIENT_URL];
 if (!isProduction) {
@@ -69,6 +72,15 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: "Внутренняя ошибка сервера" });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+async function startServer() {
+  await initDb();
+
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
+
+startServer().catch((error) => {
+  console.error("Failed to start server:", error.message);
+  process.exit(1);
 });

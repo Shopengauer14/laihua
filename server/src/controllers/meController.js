@@ -1,10 +1,8 @@
-const { readStore } = require("../utils/fileStore");
+const { findStudentByUserId } = require("../repositories/studentRepository");
 const { publicUser } = require("./authController");
 
-function getMe(req, res) {
-  const store = readStore();
-  const student = store.students.find((item) => item.userId === req.user.id);
-
+async function getMe(req, res) {
+  const student = await findStudentByUserId(req.user.id);
   res.json(publicUser(req.user, student));
 }
 

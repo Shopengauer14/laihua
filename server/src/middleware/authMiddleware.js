@@ -1,8 +1,8 @@
 const jwt = require("jsonwebtoken");
-const { readStore } = require("../utils/fileStore");
 const { getJwtSecret } = require("../utils/config");
+const { findUserById } = require("../repositories/userRepository");
 
-function authRequired(req, res, next) {
+async function authRequired(req, res, next) {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
 
@@ -12,8 +12,7 @@ function authRequired(req, res, next) {
 
   try {
     const payload = jwt.verify(token, getJwtSecret());
-    const store = readStore();
-    const user = store.users.find((item) => item.id === payload.id);
+    const user = await findUserById(payload.id);
 
     if (!user) {
       return res.status(401).json({ message: "Пользователь не найден" });

@@ -8,7 +8,8 @@ MVP-сервис для подбора китайских университет
 - Backend: Node.js + Express
 - Auth: JWT
 - Password hashing: bcrypt
-- Storage: JSON storage для MVP
+- Database: PostgreSQL через `pg`
+- Local fallback: JSON storage только для development без `DATABASE_URL`
 - UI: русский интерфейс, светлая тема laihua 来华
 
 ## Структура проекта
@@ -120,6 +121,7 @@ PORT=5000
 JWT_SECRET=your_super_secret_jwt_key
 CLIENT_URL=http://localhost:5173
 NODE_ENV=development
+DATABASE_URL=postgresql://username:password@host:port/database
 ```
 
 Frontend `client/.env`:
@@ -143,6 +145,7 @@ Start Command: npm start
 Environment variables:
 
 ```text
+DATABASE_URL=<your-render-postgres-or-external-postgres-url>
 JWT_SECRET=<strong-production-secret>
 CLIENT_URL=https://your-vercel-frontend-url.vercel.app
 NODE_ENV=production
@@ -174,7 +177,26 @@ VITE_API_URL=https://your-render-backend-url.onrender.com/api
 
 ## Важно про JSON storage
 
-JSON storage подходит для MVP/демо. Для production лучше подключить PostgreSQL, Supabase, Neon или другую постоянную базу данных. На Render файловая система не подходит для надежного хранения пользовательских данных между деплоями.
+JSON storage оставлен только как legacy/dev fallback, если локально не задан `DATABASE_URL`. В production backend требует `DATABASE_URL` и не должен использовать JSON storage. Для Render можно использовать Render PostgreSQL, Supabase, Neon или другую PostgreSQL-базу.
+
+## Локальный запуск с PostgreSQL
+
+1. Создайте PostgreSQL базу.
+2. Добавьте в `server/.env`:
+
+```env
+DATABASE_URL=postgresql://username:password@host:port/database
+```
+
+3. Запустите backend:
+
+```bash
+cd server
+npm install
+npm run dev
+```
+
+При старте backend автоматически создаст таблицы, тестового админа и seed китайских университетов, если таблицы пустые. Миграция идемпотентная и не удаляет существующие данные.
 
 ## GitHub
 

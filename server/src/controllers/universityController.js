@@ -1,12 +1,13 @@
-const universities = require("../data/universities");
+const { getAllUniversities, getUniversityById } = require("../repositories/universityRepository");
 const { sanitizeUniversityForPublicView } = require("../utils/publicUniversity");
 
-function getUniversities(req, res) {
+async function getUniversities(req, res) {
+  const universities = await getAllUniversities();
   res.json(universities.map(sanitizeUniversityForPublicView));
 }
 
-function getUniversityById(req, res) {
-  const university = universities.find((item) => item.id === req.params.id);
+async function getUniversityByIdController(req, res) {
+  const university = await getUniversityById(req.params.id);
 
   if (!university) {
     return res.status(404).json({ message: "Университет не найден" });
@@ -17,5 +18,5 @@ function getUniversityById(req, res) {
 
 module.exports = {
   getUniversities,
-  getUniversityById
+  getUniversityById: getUniversityByIdController
 };

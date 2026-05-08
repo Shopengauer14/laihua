@@ -1,84 +1,64 @@
-const { readStore, writeStore } = require("../utils/fileStore");
+const { findStudentByUserId, updateRecommendation, updateStudentProfile } = require("../repositories/studentRepository");
+const { getUniversitiesForRecommendation } = require("../repositories/universityRepository");
 const { buildRecommendation } = require("../utils/recommendation");
 
-function getCurrentStudent(store, userId) {
-  return store.students.find((student) => student.userId === userId);
+function buildProfilePayload(body, currentStudent) {
+  const hasHsk = body.hasHsk ?? currentStudent.hasHsk;
+  const hasIelts = body.hasIelts ?? currentStudent.hasIelts;
+
+  return {
+    firstName: body.firstName?.trim() || currentStudent.firstName,
+    lastName: body.lastName?.trim() || currentStudent.lastName,
+    city: body.city ?? currentStudent.city,
+    specialty: body.specialty ?? currentStudent.specialty,
+    studyFormat: body.studyFormat ?? currentStudent.studyFormat,
+    studyLevel: body.studyLevel ?? currentStudent.studyLevel,
+    examScore: body.examScore !== undefined ? Number(body.examScore) : currentStudent.examScore,
+    preferences: body.preferences ?? currentStudent.preferences,
+    hasHsk,
+    hskLevel: hasHsk === "да" ? body.hskLevel || currentStudent.hskLevel : "",
+    hskScore: hasHsk === "да" ? Number(body.hskScore ?? currentStudent.hskScore ?? 0) : 0,
+    hasIelts,
+    ieltsScore: hasIelts === "да" ? Number(body.ieltsScore ?? currentStudent.ieltsScore ?? 0) : 0,
+    cscaStatus: body.cscaStatus ?? currentStudent.cscaStatus
+  };
 }
 
-function updateProfile(req, res) {
-  const store = readStore();
-  const student = getCurrentStudent(store, req.user.id);
+async function updateProfile(req, res) {
+  const currentStudent = await findStudentByUserId(req.user.id);
 
-  if (!student) {
+  if (!currentStudent) {
     return res.status(404).json({ message: "Профиль студента не найден" });
   }
 
-  const allowedFields = [
-    "city",
-    "specialty",
-    "studyFormat",
-    "studyLevel",
-    "examScore",
-    "preferences",
-    "hasHsk",
-    "hskLevel",
-    "hskScore",
-    "hasIelts",
-    "ieltsScore",
-    "cscaStatus"
-  ];
+  const profilePayload = buildProfilePayload(req.body, currentStudent);
+  let student = await updateStudentProfile(req.user.id, profilePayload);
 
-  allowedFields.forEach((field) => {
-    if (req.body[field] !== undefined) {
-      if (["examScore", "hskScore", "ieltsScore"].includes(field)) {
-        student[field] = Number(req.body[field] || 0);
-      } else {
-        student[field] = req.body[field];
-      }
+  const universities = await getUniversitiesForRecommendation();
+  const recommendation = buildRecommendation(student, universities);
+  student = await updateRecommendation(req.user.id, recommendation);
+
+  res.json({
+    student,
+    user: {
+      ...req.user,
+      firstName: student.firstName,
+      lastName: student.lastName
     }
   });
-
-  if (student.hasHsk !== "да") {
-    student.hskLevel = "";
-    student.hskScore = 0;
-  }
-
-  if (student.hasIelts !== "да") {
-    student.ieltsScore = 0;
-  }
-
-  if (req.body.firstName) {
-    req.user.firstName = req.body.firstName.trim();
-  }
-
-  if (req.body.lastName) {
-    req.user.lastName = req.body.lastName.trim();
-  }
-
-  student.updatedAt = new Date().toISOString();
-  student.recommendation = buildRecommendation(student);
-
-  const userIndex = store.users.findIndex((user) => user.id === req.user.id);
-  if (userIndex !== -1) {
-    store.users[userIndex] = req.user;
-  }
-
-  writeStore(store);
-
-  res.json({ student, user: req.user });
 }
 
-function getRecommendation(req, res) {
-  const store = readStore();
-  const student = getCurrentStudent(store, req.user.id);
+async function getRecommendation(req, res) {
+  let student = await findStudentByUserId(req.user.id);
 
   if (!student) {
     return res.status(404).json({ message: "Профиль студента не найден" });
   }
 
   if (!student.recommendation) {
-    student.recommendation = buildRecommendation(student);
-    writeStore(store);
+    const universities = await getUniversitiesForRecommendation();
+    const recommendation = buildRecommendation(student, universities);
+    student = await updateRecommendation(req.user.id, recommendation);
   }
 
   res.json(student.recommendation);

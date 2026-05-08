@@ -1,6 +1,8 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
-const { readStore, writeStore } = require("../utils/fileStore");
+const { createUser, findUserByEmail } = require("../repositories/userRepository");
+const { createStudentProfile, findStudentByUserId, updateRecommendation } = require("../repositories/studentRepository");
+const { getUniversitiesForRecommendation } = require("../repositories/universityRepository");
 const { buildRecommendation } = require("../utils/recommendation");
 const { getJwtSecret } = require("../utils/config");
 
@@ -8,6 +10,8 @@ function publicUser(user, student) {
   const { passwordHash, ...safeUser } = user;
   return {
     ...safeUser,
+    firstName: student?.firstName || safeUser.firstName || "",
+    lastName: student?.lastName || safeUser.lastName || "",
     student: student || null
   };
 }
@@ -42,10 +46,10 @@ function validateRegistration(body) {
   return required.every((field) => body[field] !== undefined && String(body[field]).trim() !== "");
 }
 
-function buildStudentPayload(body, userId, createdAt) {
+function buildStudentPayload(body) {
   return {
-    id: `student-${Date.now()}`,
-    userId,
+    firstName: body.firstName.trim(),
+    lastName: body.lastName.trim(),
     city: body.city.trim(),
     specialty: body.specialty.trim(),
     studyFormat: body.studyFormat,
@@ -57,44 +61,37 @@ function buildStudentPayload(body, userId, createdAt) {
     hskScore: body.hasHsk === "да" ? Number(body.hskScore || 0) : 0,
     hasIelts: body.hasIelts || "нет",
     ieltsScore: body.hasIelts === "да" ? Number(body.ieltsScore || 0) : 0,
-    cscaStatus: body.cscaStatus || "не требуется",
-    createdAt,
-    updatedAt: createdAt
+    cscaStatus: body.cscaStatus || "не требуется"
   };
 }
 
-function register(req, res) {
+async function register(req, res) {
   if (!validateRegistration(req.body)) {
     return res.status(400).json({ message: "Заполните обязательные поля" });
   }
 
-  const store = readStore();
   const email = String(req.body.email).trim().toLowerCase();
-  const exists = store.users.some((user) => user.email === email);
+  const exists = await findUserByEmail(email);
 
   if (exists) {
     return res.status(409).json({ message: "Пользователь с таким email уже существует" });
   }
 
-  const userId = `user-${Date.now()}`;
-  const createdAt = new Date().toISOString();
-
-  const user = {
-    id: userId,
+  const passwordHash = await bcrypt.hash(req.body.password, 10);
+  const user = await createUser({
     role: "student",
     firstName: req.body.firstName.trim(),
     lastName: req.body.lastName.trim(),
     email,
-    passwordHash: bcrypt.hashSync(req.body.password, 10),
-    createdAt
-  };
+    passwordHash
+  });
 
-  const student = buildStudentPayload(req.body, userId, createdAt);
-  student.recommendation = buildRecommendation(student);
+  const studentPayload = buildStudentPayload(req.body);
+  let student = await createStudentProfile(user.id, studentPayload);
 
-  store.users.push(user);
-  store.students.push(student);
-  writeStore(store);
+  const universities = await getUniversitiesForRecommendation();
+  const recommendation = buildRecommendation(student, universities);
+  student = await updateRecommendation(user.id, recommendation);
 
   res.status(201).json({
     token: signToken(user),
@@ -102,21 +99,20 @@ function register(req, res) {
   });
 }
 
-function login(req, res) {
+async function login(req, res) {
   const { email, password } = req.body;
 
   if (!email || !password) {
     return res.status(400).json({ message: "Введите email и пароль" });
   }
 
-  const store = readStore();
-  const user = store.users.find((item) => item.email === String(email).trim().toLowerCase());
+  const user = await findUserByEmail(String(email).trim().toLowerCase());
 
-  if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     return res.status(401).json({ message: "Неверный email или пароль" });
   }
 
-  const student = store.students.find((item) => item.userId === user.id);
+  const student = await findStudentByUserId(user.id);
 
   res.json({
     token: signToken(user),

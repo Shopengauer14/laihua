@@ -1,12 +1,10 @@
-const universities = require("../data/universities");
-
 function normalize(value) {
   return String(value || "").trim().toLowerCase();
 }
 
 function includesNormalized(list, value) {
   const needle = normalize(value);
-  return list.some((item) => normalize(item) === needle);
+  return (list || []).some((item) => normalize(item) === needle);
 }
 
 function parseHskLevel(value) {
@@ -18,7 +16,7 @@ function hasYes(value) {
   return normalize(value) === "да";
 }
 
-function buildRecommendation(student) {
+function buildRecommendation(student, universities) {
   const wantsDormitory = normalize(student.preferences).includes("общежит");
   const hasHsk = hasYes(student.hasHsk);
   const hskLevel = parseHskLevel(student.hskLevel);
@@ -53,7 +51,7 @@ function buildRecommendation(student) {
         reasons.push("соответствует уровню обучения");
       }
 
-      if (Number(student.examScore) >= university.minScore) {
+      if (Number(student.examScore) >= Number(university.minScore || 0)) {
         score += 10;
         reasons.push("подходит по академическому баллу");
       }
@@ -67,7 +65,7 @@ function buildRecommendation(student) {
         score += 10;
         reasons.push("принимает HSK");
 
-        if (hskLevel >= university.minHskLevel && hskScore >= university.minHskScore) {
+        if (hskLevel >= Number(university.minHskLevel || 0) && hskScore >= Number(university.minHskScore || 0)) {
           score += 15;
           reasons.push(`ваш HSK ${hskLevel} подходит требованиям`);
         } else {
@@ -81,7 +79,7 @@ function buildRecommendation(student) {
         score += 10;
         reasons.push("принимает IELTS");
 
-        if (university.minIeltsScore && ieltsScore >= university.minIeltsScore) {
+        if (university.minIeltsScore && ieltsScore >= Number(university.minIeltsScore)) {
           score += 15;
           reasons.push(`ваш IELTS ${ieltsScore} подходит требованиям`);
         } else if (university.minIeltsScore) {
@@ -107,7 +105,7 @@ function buildRecommendation(student) {
         improvements
       };
     })
-    .sort((a, b) => b.score - a.score || b.university.rating - a.university.rating);
+    .sort((a, b) => b.score - a.score || Number(b.university.rating || 0) - Number(a.university.rating || 0));
 
   const best = ranked[0];
   const reasonPart = best.reasons.length
